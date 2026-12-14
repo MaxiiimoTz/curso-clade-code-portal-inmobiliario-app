@@ -9,8 +9,9 @@ import type { PropertyListResponse } from "@/types/property-api";
  * GET /api/properties — catálogo público de propiedades publicadas, paginado y
  * ordenado de la más reciente a la más antigua.
  *
- * Parámetros: `page` (≥ 1, por defecto 1), `pageSize` (1–50, por defecto 12),
- * `operation` (SALE | RENT) y `featured` (true | false).
+ * Parámetros (plan §9): `search`, `operation` (SALE | RENT), `type`, `minPrice`, `maxPrice`,
+ * `bedrooms` y `bathrooms` (mínimos), `minUsableArea`, `commune`, `city`, `region` (slugs),
+ * `featured` (true | false), `page` (≥ 1) y `pageSize` (1–50, por defecto 12). Se combinan con AND.
  * Respuestas: 200 con `{ data, pagination }`, 400 si los parámetros no son válidos, 500 ante errores.
  */
 export async function GET(request: NextRequest): Promise<Response> {

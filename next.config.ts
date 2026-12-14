@@ -7,8 +7,14 @@ const nextConfig: NextConfig = {
   // evita que `next dev` genere un AGENTS.md adicional.
   agentRules: false,
   images: {
-    // Imágenes de propiedades servidas por Cloudinary (spec §5).
-    remotePatterns: [new URL("https://res.cloudinary.com/**")],
+    remotePatterns: [
+      // Imágenes de propiedades servidas por Cloudinary (spec §5).
+      new URL("https://res.cloudinary.com/**"),
+      // Fotos de demostración del seed de desarrollo (prisma/seed/seed-data.ts).
+      // Forma de objeto sin `search`: las URLs de Unsplash llevan parámetros de recorte
+      // (?auto=format&fit=crop…), que `new URL()` bloquearía al exigir una consulta vacía.
+      { protocol: "https", hostname: "images.unsplash.com", port: "", pathname: "/photo-*" },
+    ],
   },
   experimental: {
     agentUpgrade: false,

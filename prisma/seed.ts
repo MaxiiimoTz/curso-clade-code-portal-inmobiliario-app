@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   try {
     const summary = await seedDatabase(prismaClient);
     console.log(
-      `Seed completado: ${summary.featureCount} características y ${summary.propertyCount} propiedades.`,
+      `Seed completado: ${summary.featureCount} características, ${summary.propertyCount} propiedades y ${summary.imageCount} imágenes.`,
     );
   } finally {
     await prismaClient.$disconnect();

@@ -17,10 +17,14 @@ describe("propertyListQuerySchema", () => {
   });
 
   it("ignora parámetros desconocidos", () => {
-    expect(propertyListQuerySchema.parse({ page: "2", search: "providencia" })).toEqual({
+    expect(propertyListQuerySchema.parse({ page: "2", parametroDesconocido: "valor" })).toEqual({
       page: 2,
       pageSize: DEFAULT_PAGE_SIZE,
     });
+  });
+
+  it("acepta search recortando espacios", () => {
+    expect(propertyListQuerySchema.parse({ search: "  providencia  " }).search).toBe("providencia");
   });
 
   it("acepta operation y featured", () => {
@@ -33,7 +37,43 @@ describe("propertyListQuerySchema", () => {
     expect(propertyListQuerySchema.parse({ featured: "false" }).featured).toBe(false);
   });
 
+  it("acepta todos los filtros del plan", () => {
+    expect(
+      propertyListQuerySchema.parse({
+        type: "HOUSE",
+        minPrice: "100000",
+        maxPrice: "500000",
+        bedrooms: "3",
+        bathrooms: "2",
+        minUsableArea: "80.5",
+        commune: "las-condes",
+        city: "santiago",
+        region: "region-metropolitana",
+      }),
+    ).toMatchObject({
+      type: "HOUSE",
+      minPrice: 100000,
+      maxPrice: 500000,
+      bedrooms: 3,
+      bathrooms: 2,
+      minUsableArea: 80.5,
+      commune: "las-condes",
+      city: "santiago",
+      region: "region-metropolitana",
+    });
+  });
+
   it.each([
+    [{ type: "CASTLE" }, "type debe ser uno de: HOUSE, APARTMENT, LAND, OFFICE, COMMERCIAL, OTHER."],
+    [{ minPrice: "-1" }, "minPrice no puede ser negativo."],
+    [{ maxPrice: "abc" }, "maxPrice debe ser un número."],
+    [{ minPrice: "500", maxPrice: "100" }, "minPrice no puede ser mayor que maxPrice."],
+    [{ bedrooms: "2.5" }, "bedrooms debe ser un número entero."],
+    [{ bathrooms: "21" }, "bathrooms no puede ser mayor que 20."],
+    [{ minUsableArea: "-5" }, "minUsableArea no puede ser negativo."],
+    [{ commune: "Las Condes" }, "commune debe ser un identificador como \"las-condes\"."],
+    [{ region: "a".repeat(101) }, "region es demasiado largo."],
+    [{ search: "a".repeat(101) }, "search no puede tener más de 100 caracteres."],
     [{ operation: "sale" }, "operation debe ser SALE o RENT."],
     [{ featured: "si" }, "featured debe ser true o false."],
     [{ page: "0" }, "page debe ser mayor o igual a 1."],

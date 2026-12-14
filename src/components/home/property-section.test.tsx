@@ -57,7 +57,7 @@ describe("PropertySection", () => {
 
     expect(await screen.findByRole("link", { name: "Departamento en Providencia" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Casa en Reñaca" })).toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(fetchMock).toHaveBeenCalledWith("/api/properties?operation=RENT&pageSize=3", expect.anything());
   });
 

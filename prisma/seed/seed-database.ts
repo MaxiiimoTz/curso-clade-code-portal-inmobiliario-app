@@ -1,11 +1,24 @@
 import type { PrismaClient } from "../../src/generated/prisma/client";
-import { SEED_FEATURE_NAMES, SEED_PROPERTIES, type SeedFeatureName, type SeedProperty } from "./seed-data";
+import {
+  buildSeedPhotoUrl,
+  SEED_FEATURE_NAMES,
+  SEED_PROPERTIES,
+  type SeedFeatureName,
+  type SeedProperty,
+} from "./seed-data";
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Prefijo del publicId de las imágenes del seed. Identifica las imágenes externas de
+ * demostración (no existen en Cloudinary) para poder reemplazarlas sin tocar las demás.
+ */
+export const SEED_IMAGE_PUBLIC_ID_PREFIX = "seed/";
 
 export type SeedSummary = {
   featureCount: number;
   propertyCount: number;
+  imageCount: number;
 };
 
 type SeedOptions = {
@@ -51,11 +64,22 @@ function toPropertyColumns(seedProperty: SeedProperty, now: Date) {
   };
 }
 
+/** Galería de una propiedad del seed: la primera foto es la principal. */
+export function buildSeedPropertyImages(seedProperty: SeedProperty) {
+  return seedProperty.photos.map((photoId, position) => ({
+    url: buildSeedPhotoUrl(photoId),
+    publicId: `${SEED_IMAGE_PUBLIC_ID_PREFIX}${seedProperty.id}/${position}`,
+    position,
+    isMain: position === 0,
+  }));
+}
+
 /**
  * Carga los datos de desarrollo. Es idempotente: las características se
  * identifican por nombre y las propiedades por su id fijo, por lo que volver a
  * ejecutarlo actualiza los registros existentes en lugar de duplicarlos.
- * No elimina datos que no pertenezcan al seed.
+ * Las imágenes del seed se reemplazan; no elimina datos que no pertenezcan al seed
+ * (por ejemplo, imágenes subidas por el administrador).
  */
 export async function seedDatabase(prismaClient: PrismaClient, options: SeedOptions = {}): Promise<SeedSummary> {
   const now = options.now ?? new Date();
@@ -67,12 +91,26 @@ export async function seedDatabase(prismaClient: PrismaClient, options: SeedOpti
       feature: { connect: { id: featureIdsByName.get(featureName) } },
     }));
 
+    const propertyImages = buildSeedPropertyImages(seedProperty);
+
     await prismaClient.property.upsert({
       where: { id: seedProperty.id },
-      create: { ...propertyColumns, features: { create: propertyFeatures } },
-      update: { ...propertyColumns, features: { deleteMany: {}, create: propertyFeatures } },
+      create: {
+        ...propertyColumns,
+        features: { create: propertyFeatures },
+        images: { create: propertyImages },
+      },
+      update: {
+        ...propertyColumns,
+        features: { deleteMany: {}, create: propertyFeatures },
+        images: {
+          deleteMany: { publicId: { startsWith: SEED_IMAGE_PUBLIC_ID_PREFIX } },
+          create: propertyImages,
+        },
+      },
     });
   }
 
-  return { featureCount: SEED_FEATURE_NAMES.length, propertyCount: SEED_PROPERTIES.length };
+  const imageCount = SEED_PROPERTIES.reduce((total, seedProperty) => total + seedProperty.photos.length, 0);
+  return { featureCount: SEED_FEATURE_NAMES.length, propertyCount: SEED_PROPERTIES.length, imageCount };
 }

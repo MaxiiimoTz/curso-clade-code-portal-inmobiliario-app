@@ -1,23 +1,25 @@
 import { requestJson } from "@/lib/api/http-client";
-import type { PropertyOperation } from "@/types/property";
-import type { PropertyListResponse } from "@/types/property-api";
+import { appendPropertyFilters, type PropertyFilters } from "@/lib/property-filters";
+import type { PropertyListResponse, PropertyLocationsResponse } from "@/types/property-api";
 
 /** Parámetros admitidos por GET /api/properties. */
-export type PropertyListParams = {
+export type PropertyListParams = PropertyFilters & {
+  search?: string;
+  featured?: boolean;
   page?: number;
   pageSize?: number;
-  operation?: PropertyOperation;
-  featured?: boolean;
 };
 
 const PROPERTIES_API_PATH = "/api/properties";
+const PROPERTY_LOCATIONS_API_PATH = "/api/properties/locations";
 
-export function buildPropertyListPath(params: PropertyListParams): string {
+export function buildPropertyListPath({ search, featured, page, pageSize, ...filters }: PropertyListParams): string {
   const searchParams = new URLSearchParams();
-  if (params.operation !== undefined) searchParams.set("operation", params.operation);
-  if (params.featured !== undefined) searchParams.set("featured", String(params.featured));
-  if (params.page !== undefined) searchParams.set("page", String(params.page));
-  if (params.pageSize !== undefined) searchParams.set("pageSize", String(params.pageSize));
+  if (search) searchParams.set("search", search);
+  appendPropertyFilters(searchParams, filters);
+  if (featured !== undefined) searchParams.set("featured", String(featured));
+  if (page !== undefined) searchParams.set("page", String(page));
+  if (pageSize !== undefined) searchParams.set("pageSize", String(pageSize));
 
   const queryString = searchParams.toString();
   return queryString ? `${PROPERTIES_API_PATH}?${queryString}` : PROPERTIES_API_PATH;
@@ -26,4 +28,9 @@ export function buildPropertyListPath(params: PropertyListParams): string {
 /** Cliente REST del catálogo público (usado por el frontend; nunca accede a la base de datos). */
 export function fetchPropertyList(params: PropertyListParams, signal?: AbortSignal): Promise<PropertyListResponse> {
   return requestJson<PropertyListResponse>(buildPropertyListPath(params), { signal });
+}
+
+/** Comunas, ciudades y regiones disponibles para los filtros. */
+export function fetchPropertyLocations(signal?: AbortSignal): Promise<PropertyLocationsResponse> {
+  return requestJson<PropertyLocationsResponse>(PROPERTY_LOCATIONS_API_PATH, { signal });
 }

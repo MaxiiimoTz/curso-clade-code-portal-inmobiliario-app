@@ -31,6 +31,7 @@ function createFakeRepository(overrides: Partial<PublicPropertyRepository> = {})
     findPublishedSummaries: vi.fn().mockResolvedValue([]),
     countPublished: vi.fn().mockResolvedValue(0),
     findPublishedDetailById: vi.fn().mockResolvedValue(null),
+    findPublishedLocations: vi.fn().mockResolvedValue({ communes: [], cities: [], regions: [] }),
     ...overrides,
   };
 }
@@ -83,8 +84,62 @@ describe("toPublicPropertyFilters", () => {
     expect(toPublicPropertyFilters({ page: 1, pageSize: 12 })).toEqual({});
   });
 
+  it("convierte la búsqueda en palabras normalizadas", () => {
+    expect(toPublicPropertyFilters({ page: 1, pageSize: 12, search: "Casa  Ñuñoa" })).toEqual({
+      searchTerms: ["casa", "nunoa"],
+    });
+  });
+
+  it("ignora una búsqueda sin letras ni números", () => {
+    expect(toPublicPropertyFilters({ page: 1, pageSize: 12, search: "%_%" })).toEqual({});
+    expect(toPublicPropertyFilters({ page: 1, pageSize: 12, search: "" })).toEqual({});
+  });
+
+  it("traduce los filtros de la API a filtros de dominio", () => {
+    expect(
+      toPublicPropertyFilters({
+        page: 1,
+        pageSize: 12,
+        operation: "SALE",
+        type: "APARTMENT",
+        minPrice: 100,
+        maxPrice: 900,
+        bedrooms: 3,
+        bathrooms: 2,
+        minUsableArea: 70,
+        commune: "las-condes",
+        city: "santiago",
+        region: "region-metropolitana",
+      }),
+    ).toEqual({
+      operation: "SALE",
+      propertyType: "APARTMENT",
+      minPrice: 100,
+      maxPrice: 900,
+      minBedrooms: 3,
+      minBathrooms: 2,
+      minUsableArea: 70,
+      communeSlug: "las-condes",
+      citySlug: "santiago",
+      regionSlug: "region-metropolitana",
+    });
+  });
+
+  it("ignora mínimos de 0 para no excluir propiedades sin ese dato", () => {
+    expect(toPublicPropertyFilters({ page: 1, pageSize: 12, bedrooms: 0, bathrooms: 0, minUsableArea: 0 })).toEqual({});
+  });
+
   it("conserva featured=false como filtro explícito", () => {
     expect(toPublicPropertyFilters({ page: 1, pageSize: 12, featured: false })).toEqual({ isFeatured: false });
+  });
+});
+
+describe("getPublishedLocations", () => {
+  it("devuelve las ubicaciones del repositorio", async () => {
+    const locations = { communes: [{ slug: "nunoa", name: "Ñuñoa" }], cities: [], regions: [] };
+    const repository = createFakeRepository({ findPublishedLocations: vi.fn().mockResolvedValue(locations) });
+
+    await expect(createPublicPropertyService(repository).getPublishedLocations()).resolves.toBe(locations);
   });
 });
 

@@ -4,7 +4,8 @@ import type { PropertyOperation, PropertyType } from "../../src/types/property";
  * Datos de desarrollo del Portal Inmobiliario.
  *
  * Precios en USD (moneda soportada, spec §3). Para arriendos el precio es mensual.
- * Las imágenes no se incluyen: se administran con Cloudinary (pasos 26 y 27).
+ * Las imágenes son fotos externas de Unsplash guardadas directamente en property_images;
+ * las imágenes que suba el administrador se almacenarán en Cloudinary (pasos 26 y 27).
  */
 
 /** Características iniciales (spec §4). */
@@ -25,6 +26,55 @@ export const SEED_FEATURE_NAMES = [
 ] as const;
 
 export type SeedFeatureName = (typeof SEED_FEATURE_NAMES)[number];
+
+/**
+ * Fotos de ejemplo de Unsplash (licencia Unsplash: uso libre, también comercial).
+ * Solo para datos de desarrollo: las imágenes reales se suben a Cloudinary (pasos 26 y 27).
+ */
+export const SEED_PHOTO_IDS = {
+  modernWhiteHouseWithPool: "1600596542815-ffad4c1539a9",
+  woodenHouseWithGarden: "1600585154340-be6161a56a0c",
+  tropicalHouseWithPool: "1564013799919-ab600027ffc6",
+  contemporaryHouseWithLongPool: "1613490493576-7fde63acd811",
+  classicHouseWithLawn: "1570129477492-45c003edd2be",
+  cabinAtDusk: "1568605114967-8130f3a36994",
+  suburbanHouse: "1583608205776-bfd35f0d9f83",
+  townhouseAtDusk: "1605276374104-dee2a0ed3cd6",
+  suburbanFamilyHouse: "1507089947368-19c1da9775ae",
+  openLivingRoom: "1600607687939-ce8a6c25118c",
+  bohoLivingRoom: "1600210492486-724fe5c67fb0",
+  brightLivingRoomWithPlants: "1502672260266-1c1ef2d93688",
+  livingRoomWithWindows: "1522708323590-d24dbb6b0267",
+  spaciousLivingRoom: "1560448204-e02f11c3d0e2",
+  minimalistLivingRoom: "1586023492125-27b2c045efd7",
+  cozyLivingRoom: "1493809842364-78817add7ffb",
+  colorfulLivingRoom: "1505691938895-1758d7feb511",
+  livingRoomWithSofa: "1554995207-c18c203602cb",
+  livingAndDiningRoom: "1604014237800-1c9102c219da",
+  modernKitchen: "1484154218962-a197022b5858",
+  whiteKitchen: "1556912173-46c336c7fd55",
+  kitchenWithIsland: "1494526585095-c41746248156",
+  modernBathroom: "1584622650111-993a426fbf0a",
+  apartmentBuildingFacade: "1545324418-cc1a3fa10c00",
+  apartmentBalconies: "1460317442991-0ec209397118",
+  officeCorridor: "1497366216548-37526070297c",
+  openPlanOffice: "1497366811353-6870744d04b2",
+  brightCoworkingSpace: "1524758631624-e2822e304c36",
+  farmlandAtSunset: "1500382017468-9049fed747ef",
+  ruralLandWithBarn: "1500076656116-558758c991c1",
+  clothingStore: "1441986300917-64674bd600d8",
+  cafeRestaurant: "1555396273-367ea4eb4db5",
+  warehouse: "1586528116311-ad8dd3c8310d",
+} as const;
+
+export type SeedPhotoId = (typeof SEED_PHOTO_IDS)[keyof typeof SEED_PHOTO_IDS];
+
+/** URL de una foto de Unsplash con recorte y compresión razonables para la web. */
+export function buildSeedPhotoUrl(photoId: SeedPhotoId): string {
+  return `https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=1600&q=80`;
+}
+
+const PHOTOS = SEED_PHOTO_IDS;
 
 export type SeedProperty = {
   id: string;
@@ -48,6 +98,8 @@ export type SeedProperty = {
   /** Antigüedad de la publicación, para ordenar por "más recientes" de forma realista. */
   listedDaysAgo: number;
   featureNames: readonly SeedFeatureName[];
+  /** Galería en orden; la primera foto es la imagen principal. */
+  photos: readonly SeedPhotoId[];
 };
 
 /**
@@ -83,6 +135,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 2,
     featureNames: ["Piscina", "Gimnasio", "Conserjería", "Ascensor", "Terraza", "Bodega", "Calefacción"],
+    photos: [PHOTOS.apartmentBuildingFacade, PHOTOS.openLivingRoom, PHOTOS.modernKitchen],
   },
   {
     id: seedPropertyId(2),
@@ -105,6 +158,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 5,
     featureNames: ["Jardín", "Piscina", "Quincho", "Seguridad", "Calefacción", "Bodega", "Pet friendly"],
+    photos: [PHOTOS.tropicalHouseWithPool, PHOTOS.livingRoomWithSofa, PHOTOS.kitchenWithIsland],
   },
   {
     id: seedPropertyId(3),
@@ -127,6 +181,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 9,
     featureNames: ["Gimnasio", "Lavandería", "Conserjería", "Ascensor", "Terraza"],
+    photos: [PHOTOS.apartmentBalconies, PHOTOS.livingRoomWithWindows, PHOTOS.whiteKitchen],
   },
   {
     id: seedPropertyId(4),
@@ -149,6 +204,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 1,
     featureNames: ["Gimnasio", "Lavandería", "Ascensor", "Conserjería", "Pet friendly"],
+    photos: [PHOTOS.minimalistLivingRoom, PHOTOS.cozyLivingRoom, PHOTOS.modernBathroom],
   },
   {
     id: seedPropertyId(5),
@@ -171,6 +227,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 14,
     featureNames: ["Piscina", "Jardín", "Quincho", "Seguridad", "Conserjería", "Calefacción", "Pet friendly"],
+    photos: [PHOTOS.contemporaryHouseWithLongPool, PHOTOS.bohoLivingRoom, PHOTOS.kitchenWithIsland],
   },
   {
     id: seedPropertyId(6),
@@ -193,6 +250,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 20,
     featureNames: ["Jardín", "Quincho", "Seguridad", "Piscina", "Pet friendly"],
+    photos: [PHOTOS.woodenHouseWithGarden, PHOTOS.colorfulLivingRoom, PHOTOS.modernKitchen],
   },
   {
     id: seedPropertyId(7),
@@ -216,6 +274,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 30,
     featureNames: [],
+    photos: [PHOTOS.farmlandAtSunset, PHOTOS.ruralLandWithBarn],
   },
   {
     id: seedPropertyId(8),
@@ -239,6 +298,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 25,
     featureNames: [],
+    photos: [PHOTOS.ruralLandWithBarn, PHOTOS.farmlandAtSunset],
   },
   {
     id: seedPropertyId(9),
@@ -261,6 +321,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 12,
     featureNames: ["Ascensor", "Seguridad", "Aire acondicionado", "Conserjería"],
+    photos: [PHOTOS.openPlanOffice, PHOTOS.officeCorridor, PHOTOS.brightCoworkingSpace],
   },
   {
     id: seedPropertyId(10),
@@ -283,6 +344,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 40,
     featureNames: ["Aire acondicionado"],
+    photos: [PHOTOS.cafeRestaurant, PHOTOS.clothingStore],
   },
   {
     id: seedPropertyId(11),
@@ -306,6 +368,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 7,
     featureNames: ["Piscina", "Terraza", "Ascensor", "Conserjería", "Gimnasio"],
+    photos: [PHOTOS.spaciousLivingRoom, PHOTOS.brightLivingRoomWithPlants, PHOTOS.modernBathroom],
   },
   {
     id: seedPropertyId(12),
@@ -329,6 +392,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 18,
     featureNames: ["Jardín", "Calefacción", "Bodega"],
+    photos: [PHOTOS.classicHouseWithLawn, PHOTOS.cozyLivingRoom, PHOTOS.modernKitchen],
   },
   {
     id: seedPropertyId(13),
@@ -352,6 +416,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 22,
     featureNames: ["Piscina", "Terraza", "Conserjería", "Ascensor"],
+    photos: [PHOTOS.livingAndDiningRoom, PHOTOS.livingRoomWithWindows, PHOTOS.kitchenWithIsland],
   },
   {
     id: seedPropertyId(14),
@@ -374,6 +439,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 35,
     featureNames: ["Seguridad"],
+    photos: [PHOTOS.warehouse],
   },
   {
     id: seedPropertyId(15),
@@ -396,6 +462,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 0,
     featureNames: ["Jardín", "Quincho"],
+    photos: [PHOTOS.suburbanHouse, PHOTOS.colorfulLivingRoom],
   },
 
   // ---------------------------------------------------------------- Arriendo
@@ -420,6 +487,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 3,
     featureNames: ["Gimnasio", "Lavandería", "Ascensor", "Conserjería", "Aire acondicionado", "Pet friendly"],
+    photos: [PHOTOS.brightLivingRoomWithPlants, PHOTOS.modernKitchen, PHOTOS.modernBathroom],
   },
   {
     id: seedPropertyId(17),
@@ -442,6 +510,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 6,
     featureNames: ["Piscina", "Gimnasio", "Quincho", "Conserjería", "Ascensor", "Bodega"],
+    photos: [PHOTOS.apartmentBalconies, PHOTOS.livingRoomWithSofa, PHOTOS.whiteKitchen],
   },
   {
     id: seedPropertyId(18),
@@ -464,6 +533,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 11,
     featureNames: ["Jardín", "Calefacción", "Pet friendly", "Bodega"],
+    photos: [PHOTOS.townhouseAtDusk, PHOTOS.bohoLivingRoom, PHOTOS.kitchenWithIsland],
   },
   {
     id: seedPropertyId(19),
@@ -486,6 +556,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 15,
     featureNames: ["Ascensor", "Seguridad", "Aire acondicionado", "Conserjería"],
+    photos: [PHOTOS.brightCoworkingSpace, PHOTOS.officeCorridor],
   },
   {
     id: seedPropertyId(20),
@@ -508,6 +579,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 19,
     featureNames: ["Seguridad", "Aire acondicionado"],
+    photos: [PHOTOS.clothingStore, PHOTOS.cafeRestaurant],
   },
   {
     id: seedPropertyId(21),
@@ -530,6 +602,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 4,
     featureNames: ["Lavandería", "Gimnasio", "Ascensor", "Conserjería"],
+    photos: [PHOTOS.livingRoomWithWindows, PHOTOS.whiteKitchen],
   },
   {
     id: seedPropertyId(22),
@@ -553,6 +626,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: true,
     listedDaysAgo: 8,
     featureNames: ["Piscina", "Jardín", "Quincho", "Terraza"],
+    photos: [PHOTOS.modernWhiteHouseWithPool, PHOTOS.spaciousLivingRoom, PHOTOS.modernKitchen],
   },
   {
     id: seedPropertyId(23),
@@ -576,6 +650,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 13,
     featureNames: ["Ascensor", "Lavandería", "Conserjería", "Calefacción"],
+    photos: [PHOTOS.apartmentBuildingFacade, PHOTOS.colorfulLivingRoom, PHOTOS.modernBathroom],
   },
   {
     id: seedPropertyId(24),
@@ -599,6 +674,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 27,
     featureNames: ["Aire acondicionado", "Ascensor", "Seguridad"],
+    photos: [PHOTOS.officeCorridor, PHOTOS.openPlanOffice],
   },
   {
     id: seedPropertyId(25),
@@ -622,6 +698,7 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 0,
     featureNames: ["Calefacción", "Jardín"],
+    photos: [PHOTOS.cabinAtDusk, PHOTOS.cozyLivingRoom],
   },
   {
     id: seedPropertyId(26),
@@ -644,5 +721,6 @@ export const SEED_PROPERTIES: readonly SeedProperty[] = [
     isFeatured: false,
     listedDaysAgo: 45,
     featureNames: ["Seguridad"],
+    photos: [PHOTOS.farmlandAtSunset],
   },
 ];

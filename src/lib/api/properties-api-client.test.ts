@@ -23,6 +23,32 @@ describe("buildPropertyListPath", () => {
     expect(buildPropertyListPath({ operation: "SALE", pageSize: 3 })).toBe("/api/properties?operation=SALE&pageSize=3");
     expect(buildPropertyListPath({ featured: true, page: 2 })).toBe("/api/properties?featured=true&page=2");
     expect(buildPropertyListPath({ featured: false })).toBe("/api/properties?featured=false");
+    expect(buildPropertyListPath({ search: "viña del mar", page: 1 })).toBe(
+      "/api/properties?search=vi%C3%B1a+del+mar&page=1",
+    );
+    expect(buildPropertyListPath({ search: "" })).toBe("/api/properties");
+  });
+
+  it("incluye los filtros con los nombres del plan", () => {
+    expect(
+      buildPropertyListPath({
+        search: "jardin",
+        operation: "SALE",
+        propertyType: "HOUSE",
+        minPrice: 100,
+        maxPrice: 900,
+        minBedrooms: 3,
+        minBathrooms: 2,
+        minUsableArea: 80,
+        communeSlug: "las-condes",
+        citySlug: "santiago",
+        regionSlug: "region-metropolitana",
+        page: 2,
+        pageSize: 12,
+      }),
+    ).toBe(
+      "/api/properties?search=jardin&operation=SALE&type=HOUSE&minPrice=100&maxPrice=900&bedrooms=3&bathrooms=2&minUsableArea=80&commune=las-condes&city=santiago&region=region-metropolitana&page=2&pageSize=12",
+    );
   });
 });
 

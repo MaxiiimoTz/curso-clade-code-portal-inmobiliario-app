@@ -5,6 +5,7 @@ import { createTestPrismaClient, truncateDomainTables } from "@/test/integration
 
 const prismaClient = createTestPrismaClient();
 const REFERENCE_DATE = new Date("2026-12-01T12:00:00Z");
+const EXPECTED_IMAGE_COUNT = SEED_PROPERTIES.reduce((total, property) => total + property.photos.length, 0);
 
 beforeEach(async () => {
   await truncateDomainTables(prismaClient);
@@ -18,7 +19,13 @@ describe("seedDatabase", () => {
   it("carga todas las características y propiedades", async () => {
     const summary = await seedDatabase(prismaClient, { now: REFERENCE_DATE });
 
-    expect(summary).toEqual({ featureCount: SEED_FEATURE_NAMES.length, propertyCount: SEED_PROPERTIES.length });
+    expect(summary).toEqual({
+      featureCount: SEED_FEATURE_NAMES.length,
+      propertyCount: SEED_PROPERTIES.length,
+      imageCount: EXPECTED_IMAGE_COUNT,
+    });
+    expect(await prismaClient.propertyImage.count()).toBe(EXPECTED_IMAGE_COUNT);
+    expect(await prismaClient.propertyImage.count({ where: { isMain: true } })).toBe(SEED_PROPERTIES.length);
     expect(await prismaClient.feature.count()).toBe(SEED_FEATURE_NAMES.length);
     expect(await prismaClient.property.count()).toBe(SEED_PROPERTIES.length);
     expect(await prismaClient.property.count({ where: { isPublished: false } })).toBe(
@@ -54,6 +61,28 @@ describe("seedDatabase", () => {
     expect(await prismaClient.feature.count()).toBe(SEED_FEATURE_NAMES.length);
     expect(await prismaClient.property.count()).toBe(SEED_PROPERTIES.length);
     expect(await prismaClient.propertyFeature.count()).toBe(expectedPropertyFeatureCount);
+    expect(await prismaClient.propertyImage.count()).toBe(EXPECTED_IMAGE_COUNT);
+  });
+
+  it("reemplaza las imágenes del seed y conserva las subidas por otros medios", async () => {
+    await seedDatabase(prismaClient, { now: REFERENCE_DATE });
+    const uploadedImage = await prismaClient.propertyImage.create({
+      data: {
+        propertyId: seedPropertyId(1),
+        url: "https://res.cloudinary.com/demo/image/upload/portal/subida.jpg",
+        publicId: "portal/subida",
+        position: 10,
+      },
+    });
+
+    await seedDatabase(prismaClient, { now: REFERENCE_DATE });
+
+    expect(await prismaClient.propertyImage.count()).toBe(EXPECTED_IMAGE_COUNT + 1);
+    expect(await prismaClient.propertyImage.findUnique({ where: { id: uploadedImage.id } })).not.toBeNull();
+    const mainImage = await prismaClient.propertyImage.findFirstOrThrow({
+      where: { propertyId: seedPropertyId(1), isMain: true },
+    });
+    expect(mainImage.url).toContain("images.unsplash.com");
   });
 
   it("restaura los datos del seed y conserva registros ajenos al seed", async () => {

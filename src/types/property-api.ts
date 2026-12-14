@@ -62,6 +62,23 @@ export type PropertyDetailResponse = {
   data: PropertyDetail;
 };
 
+/** Opción de ubicación para los filtros: `slug` va en la URL y `name` se muestra. */
+export type PropertyLocationOption = {
+  slug: string;
+  name: string;
+};
+
+/** Ubicaciones con propiedades publicadas, ordenadas alfabéticamente. */
+export type PropertyLocations = {
+  communes: PropertyLocationOption[];
+  cities: PropertyLocationOption[];
+  regions: PropertyLocationOption[];
+};
+
+export type PropertyLocationsResponse = {
+  data: PropertyLocations;
+};
+
 /** Formato de error común de la API (plan §14). */
 export type ApiErrorResponse = {
   message: string;

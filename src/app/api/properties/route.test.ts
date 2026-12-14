@@ -9,7 +9,7 @@ vi.mock("next/server", async (importOriginal) => ({
   connection: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/app/api/properties/public-property-service-instance", () => ({
-  publicPropertyService: { listPublishedProperties, getPublishedProperty: vi.fn() },
+  publicPropertyService: { listPublishedProperties, getPublishedProperty: vi.fn(), getPublishedLocations: vi.fn() },
 }));
 
 const { GET } = await import("@/app/api/properties/route");

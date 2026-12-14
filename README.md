@@ -79,9 +79,19 @@ PostgreSQL + Prisma ORM 7 (driver adapter `@prisma/adapter-pg`).
 - **Seed:** `prisma/seed/seed-data.ts` define 13 características y 26 propiedades de venta y arriendo
   (casas, departamentos, terrenos, oficinas, locales y otros) en 17 comunas y 7 regiones, con precios
   en USD (arriendo mensual), destacadas y borradores. Es idempotente (ids fijos) y no se ejecuta con
-  `NODE_ENV=production`. Aún no incluye imágenes ni usuarios (llegan con Cloudinary y la autenticación).
+  `NODE_ENV=production`. Incluye 65 fotos de demostración de Unsplash (galerías de 1 a 3 fotos, la
+  primera como principal) guardadas directamente en `property_images` con `publicId` `seed/…`; no están
+  en Cloudinary. Aún no incluye usuarios (llegan con la autenticación).
 - **Pruebas de integración:** `npm run test:integration` crea (si falta) la base `<base>_test`,
   aplica migraciones y vacía las tablas antes de cada prueba. Nunca usa la base de desarrollo.
+- **Búsqueda:** `properties.search_text` guarda título, descripción, comuna, ciudad y región en
+  minúsculas y sin tildes (extensión `unaccent`); lo mantiene un trigger y tiene un índice de
+  trigramas (`pg_trgm`). `search` se divide en palabras y todas deben aparecer: "nunoa" encuentra
+  "Ñuñoa" y "casa vitacura" encuentra la casa de Vitacura.
+- **Filtros de ubicación:** `commune_slug`, `city_slug` y `region_slug` ("Las Condes" → `las-condes`)
+  los mantiene el mismo trigger, con índices propios; el catálogo los usa como `?commune=las-condes`.
+- **Tras cambiar el esquema** (`npm run db:migrate` + `npm run db:generate`), reinicia `npm run dev`:
+  el cliente de Prisma se reutiliza entre recargas y no detecta el cliente regenerado.
 - **Capas:** solo `src/repositories` usa el cliente de Prisma (`src/lib/database/prisma-client.ts`,
   marcado `server-only`); los Route Handlers llaman a `src/services`, nunca a la base directamente.
 
@@ -89,7 +99,8 @@ PostgreSQL + Prisma ORM 7 (driver adapter `@prisma/adapter-pg`).
 
 | Método y ruta                | Descripción                                                                 |
 | ---------------------------- | --------------------------------------------------------------------------- |
-| `GET /api/properties`        | Propiedades publicadas, más recientes primero. `page` (≥ 1), `pageSize` (1–50, por defecto 12), `operation` (`SALE` \| `RENT`) y `featured` (`true` \| `false`). Responde `{ data, pagination }`. |
+| `GET /api/properties`        | Propiedades publicadas, más recientes primero. Búsqueda `search` (máx. 100) y filtros combinables (AND): `operation` (`SALE` \| `RENT`), `type`, `minPrice`, `maxPrice`, `bedrooms` y `bathrooms` (mínimos), `minUsableArea`, `commune`, `city` y `region` (slugs como `las-condes`) y `featured`. Paginación `page` (≥ 1) y `pageSize` (1–50, por defecto 12). Responde `{ data, pagination }`. |
+| `GET /api/properties/locations` | Comunas, ciudades y regiones con propiedades publicadas (`{ slug, name }`), para los filtros. |
 | `GET /api/properties/{id}`   | Detalle de una propiedad publicada con galería y características. Responde `{ data }`. |
 | `GET /api/health`            | Estado de la aplicación y de PostgreSQL.                                    |
 

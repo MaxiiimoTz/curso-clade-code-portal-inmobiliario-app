@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { PropertyCard, PropertyCardSkeleton } from "@/components/properties/property-card";
+import { PropertyGrid, PropertyGridSkeleton } from "@/components/properties/property-grid";
+import { PropertyListEmpty, PropertyListError } from "@/components/properties/property-list-states";
 import { usePropertyList } from "@/hooks/use-property-list";
 import type { PropertyListParams } from "@/lib/api/properties-api-client";
 
@@ -15,8 +16,6 @@ type PropertySectionProps = {
   emptyMessage: string;
 };
 
-const GRID_CLASS_NAME = "grid gap-6 sm:grid-cols-2 lg:grid-cols-3";
-
 function PropertySectionContent({
   listParams,
   emptyMessage,
@@ -24,53 +23,18 @@ function PropertySectionContent({
   const { data, isPending, isError, error, refetch, isRefetching } = usePropertyList(listParams);
 
   if (isPending) {
-    return (
-      <div aria-busy="true">
-        <p className="sr-only" role="status">
-          Cargando propiedades…
-        </p>
-        <div className={GRID_CLASS_NAME}>
-          {Array.from({ length: listParams.pageSize ?? 3 }, (_, index) => (
-            <PropertyCardSkeleton key={index} />
-          ))}
-        </div>
-      </div>
-    );
+    return <PropertyGridSkeleton itemCount={listParams.pageSize ?? 3} />;
   }
 
   if (isError) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-6 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100">
-        <p>No pudimos cargar las propiedades. {error.message}</p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          disabled={isRefetching}
-          className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
-        >
-          {isRefetching ? "Reintentando…" : "Reintentar"}
-        </button>
-      </div>
-    );
+    return <PropertyListError message={error.message} onRetry={() => refetch()} isRetrying={isRefetching} />;
   }
 
   if (data.data.length === 0) {
-    return (
-      <p role="status" className="rounded-xl border border-dashed border-border p-6 text-muted-foreground">
-        {emptyMessage}
-      </p>
-    );
+    return <PropertyListEmpty message={emptyMessage} />;
   }
 
-  return (
-    <ul className={GRID_CLASS_NAME}>
-      {data.data.map((property) => (
-        <li key={property.id}>
-          <PropertyCard property={property} />
-        </li>
-      ))}
-    </ul>
-  );
+  return <PropertyGrid properties={data.data} />;
 }
 
 /** Sección de la landing con un listado de propiedades obtenido desde la API REST. */

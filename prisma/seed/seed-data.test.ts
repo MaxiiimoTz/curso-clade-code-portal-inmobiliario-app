@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TYPES } from "../../src/types/property";
-import { SEED_FEATURE_NAMES, SEED_PROPERTIES, seedPropertyId } from "./seed-data";
+import { buildSeedPhotoUrl, SEED_FEATURE_NAMES, SEED_PHOTO_IDS, SEED_PROPERTIES, seedPropertyId } from "./seed-data";
+import { buildSeedPropertyImages, SEED_IMAGE_PUBLIC_ID_PREFIX } from "./seed-database";
 
 const UUID_VERSION_7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -100,6 +101,17 @@ describe("propiedades del seed", () => {
     }
   });
 
+  it("todas tienen al menos una foto, sin repetir fotos dentro de una propiedad", () => {
+    const knownPhotoIds = Object.values(SEED_PHOTO_IDS) as string[];
+    for (const property of SEED_PROPERTIES) {
+      expect(property.photos.length).toBeGreaterThanOrEqual(1);
+      expect(new Set(property.photos).size).toBe(property.photos.length);
+      for (const photoId of property.photos) {
+        expect(knownPhotoIds).toContain(photoId);
+      }
+    }
+  });
+
   it("los terrenos no declaran dormitorios, baños ni superficie útil", () => {
     const lands = SEED_PROPERTIES.filter((property) => property.propertyType === "LAND");
     expect(lands.length).toBeGreaterThan(0);
@@ -109,5 +121,31 @@ describe("propiedades del seed", () => {
       expect(land.usableAreaSquareMeters).toBeNull();
       expect(land.totalAreaSquareMeters).not.toBeNull();
     }
+  });
+});
+
+describe("imágenes del seed", () => {
+  it("construye URLs de Unsplash con recorte para la web", () => {
+    expect(buildSeedPhotoUrl(SEED_PHOTO_IDS.warehouse)).toBe(
+      "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1600&q=80",
+    );
+  });
+
+  it("arma la galería en orden con la primera foto como principal", () => {
+    const firstProperty = SEED_PROPERTIES[0]!;
+    const images = buildSeedPropertyImages(firstProperty);
+
+    expect(images.map((image) => image.position)).toEqual(firstProperty.photos.map((_, index) => index));
+    expect(images.filter((image) => image.isMain)).toEqual([images[0]]);
+    expect(images[0]?.url).toBe(buildSeedPhotoUrl(firstProperty.photos[0]!));
+  });
+
+  it("usa publicIds únicos con el prefijo del seed", () => {
+    const publicIds = SEED_PROPERTIES.flatMap((property) => buildSeedPropertyImages(property)).map(
+      (image) => image.publicId,
+    );
+
+    expect(new Set(publicIds).size).toBe(publicIds.length);
+    expect(publicIds.every((publicId) => publicId.startsWith(SEED_IMAGE_PUBLIC_ID_PREFIX))).toBe(true);
   });
 });

@@ -1,0 +1,218 @@
+// Esquema de Prisma del Portal Inmobiliario (ver specs/portal-inmobiliario/spec.md y plan.md §5).
+// La conexión (DATABASE_URL) se configura en prisma7.config.ts.
+//
+// Convenciones:
+// - Identificadores UUID v7 (ordenables por fecha de creación).
+// - Tablas y columnas en snake_case en PostgreSQL (@@map / @map).
+// - Fechas con zona horaria (timestamptz).
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enumeraciones
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  USER
+  ADMIN
+
+  @@map("user_role")
+}
+
+/// Tipo de operación (spec §3).
+enum PropertyOperation {
+  SALE
+  RENT
+
+  @@map("property_operation")
+}
+
+/// Tipo de propiedad (spec §3).
+enum PropertyType {
+  HOUSE
+  APARTMENT
+  LAND
+  OFFICE
+  COMMERCIAL
+  OTHER
+
+  @@map("property_type")
+}
+
+/// Moneda del precio (spec §3).
+enum Currency {
+  USD
+
+  @@map("currency")
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// Se almacena normalizado en minúsculas; único (plan §6).
+  email        String   @unique @db.VarChar(254)
+  /// Hash seguro de la contraseña; nunca la contraseña en texto plano (spec §15).
+  passwordHash String   @map("password_hash")
+  name         String   @db.VarChar(120)
+  role         UserRole @default(USER)
+  /// Los usuarios inactivos no pueden autenticarse (plan §10).
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  favorites Favorite[]
+  inquiries Inquiry[]
+
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Propiedades
+// ---------------------------------------------------------------------------
+
+model Property {
+  id                     String            @id @default(uuid(7)) @db.Uuid
+  title                  String            @db.VarChar(200)
+  description            String            @db.Text
+  operation              PropertyOperation
+  propertyType           PropertyType      @map("property_type")
+  price                  Decimal           @db.Decimal(14, 2)
+  currency               Currency          @default(USD)
+  /// Metros cuadrados útiles. Opcional cuando no corresponde (por ejemplo, terrenos).
+  usableAreaSquareMeters Decimal?          @map("usable_area_square_meters") @db.Decimal(10, 2)
+  /// Metros cuadrados totales.
+  totalAreaSquareMeters  Decimal?          @map("total_area_square_meters") @db.Decimal(10, 2)
+  bedrooms               Int?              @db.SmallInt
+  bathrooms              Int?              @db.SmallInt
+  parkingSpaces          Int?              @map("parking_spaces") @db.SmallInt
+  /// Antigüedad de la construcción en años.
+  ageInYears             Int?              @map("age_in_years") @db.SmallInt
+  /// Ubicación textual: no se piden latitud ni longitud (spec §6).
+  address                String            @db.VarChar(200)
+  commune                String            @db.VarChar(100)
+  city                   String            @db.VarChar(100)
+  region                 String            @db.VarChar(100)
+  /// Estado de publicación: solo las publicadas son visibles públicamente.
+  isPublished            Boolean           @default(false) @map("is_published")
+  isFeatured             Boolean           @default(false) @map("is_featured")
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  images    PropertyImage[]
+  features  PropertyFeature[]
+  favorites Favorite[]
+  inquiries Inquiry[]
+
+  // Índices para el catálogo público, filtros y ordenamiento (plan §9).
+  @@index([isPublished, operation, createdAt(sort: Desc)])
+  @@index([isPublished, isFeatured])
+  @@index([propertyType])
+  @@index([price])
+  @@index([commune])
+  @@index([city])
+  @@index([region])
+  @@map("properties")
+}
+
+/// Imagen almacenada en Cloudinary; PostgreSQL guarda solo su referencia (spec §5).
+model PropertyImage {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  url        String   @db.VarChar(2048)
+  /// Identificador del recurso en Cloudinary, necesario para eliminarlo.
+  publicId   String   @unique @map("public_id") @db.VarChar(255)
+  /// Orden de la imagen dentro de la galería (0 = primera).
+  position   Int      @default(0)
+  isMain     Boolean  @default(false) @map("is_main")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  /// Como máximo una imagen principal por propiedad.
+  @@unique([propertyId], map: "property_images_one_main_per_property_key", where: { isMain: true })
+  @@index([propertyId, position])
+  @@map("property_images")
+}
+
+// ---------------------------------------------------------------------------
+// Características (relación muchos a muchos, spec §4)
+// ---------------------------------------------------------------------------
+
+/// Característica reutilizable (piscina, quincho, etc.). Nuevas características
+/// se agregan como filas, sin modificar columnas de Property.
+model Feature {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  properties PropertyFeature[]
+
+  @@map("features")
+}
+
+model PropertyFeature {
+  propertyId String @map("property_id") @db.Uuid
+  featureId  String @map("feature_id") @db.Uuid
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  /// Una característica en uso no puede eliminarse sin quitarla antes de sus propiedades.
+  feature  Feature  @relation(fields: [featureId], references: [id], onDelete: Restrict)
+
+  @@id([propertyId, featureId])
+  @@index([featureId])
+  @@map("property_features")
+}
+
+// ---------------------------------------------------------------------------
+// Favoritos y consultas
+// ---------------------------------------------------------------------------
+
+model Favorite {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  /// Sin duplicados para el mismo usuario y propiedad (plan §6).
+  @@unique([userId, propertyId])
+  @@index([propertyId])
+  @@map("favorites")
+}
+
+/// Solicitud de información sobre una propiedad (spec §14).
+model Inquiry {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  /// Nulo si la propiedad fue eliminada; la consulta se conserva (ver propertyTitle).
+  propertyId    String?  @map("property_id") @db.Uuid
+  /// Título de la propiedad al momento de la consulta (se envía también a Web3Forms).
+  propertyTitle String   @map("property_title") @db.VarChar(200)
+  /// Nulo para consultas de visitantes no autenticados (plan §5).
+  userId        String?  @map("user_id") @db.Uuid
+  name          String   @db.VarChar(120)
+  email         String   @db.VarChar(254)
+  phone         String?  @db.VarChar(30)
+  message       String   @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId])
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("inquiries")
+}

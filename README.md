@@ -32,6 +32,101 @@ Define **cómo se construirá técnicamente**: arquitectura, PostgreSQL, API RES
 
 Divide la implementación en una secuencia incremental de tareas.
 
+## Desarrollo local
+
+Requisitos: Node.js 20.19 o superior (recomendado 24) y PostgreSQL 16+.
+
+```bash
+npm install                 # también genera Prisma Client
+cp .env.example .env        # completa los valores (DATABASE_URL, etc.)
+npm run db:migrate          # crea la base si no existe y aplica migraciones
+npm run db:seed             # carga datos de demostración (opcional)
+npm run dev                 # http://localhost:3000
+```
+
+Comprueba la conexión con la base de datos en `GET /api/health`
+(`200 {"status":"ok","database":"up"}` o `503` si PostgreSQL no responde).
+
+Scripts disponibles:
+
+| Script                      | Descripción                                          |
+| --------------------------- | ---------------------------------------------------- |
+| `npm run dev`               | Servidor de desarrollo                               |
+| `npm run build`             | Build de producción                                  |
+| `npm start`                 | Ejecuta el build de producción                       |
+| `npm run lint`              | ESLint                                               |
+| `npm run typecheck`         | Genera tipos de rutas de Next.js y ejecuta `tsc`     |
+| `npm test`                  | Pruebas unitarias (Vitest)                           |
+| `npm run test:integration`  | Pruebas contra PostgreSQL en la base `<base>_test`   |
+| `npm run db:generate`       | Genera Prisma Client en `src/generated/prisma`       |
+| `npm run db:migrate`        | Crea y aplica migraciones en desarrollo              |
+| `npm run db:migrate:deploy` | Aplica migraciones pendientes (producción/CI)        |
+| `npm run db:migrate:status` | Estado de las migraciones                            |
+| `npm run db:seed`           | Carga datos de demostración (idempotente)            |
+
+Stack: Next.js 16 (App Router, Turbopack) + React 19 + TypeScript estricto + Tailwind CSS 4 +
+PostgreSQL + Prisma ORM 7 (driver adapter `@prisma/adapter-pg`).
+
+### Base de datos
+
+- **ORM:** Prisma 7. Esquema en `prisma/schema.prisma`, migraciones en `prisma/migrations`
+  y configuración de conexión en `prisma7.config.ts` (lee `DATABASE_URL` de `.env`).
+- **Modelo:** `User`, `Property`, `PropertyImage`, `Feature` (muchos a muchos vía `PropertyFeature`),
+  `Favorite` e `Inquiry`. Restricciones en la base: email único y en minúsculas, favorito único por
+  usuario y propiedad, una sola imagen principal por propiedad, `publicId` de Cloudinary único y
+  valores numéricos no negativos. Al eliminar una propiedad se eliminan sus imágenes, características
+  asociadas y favoritos; sus consultas se conservan con el título de la propiedad.
+- **Seed:** `prisma/seed/seed-data.ts` define 13 características y 26 propiedades de venta y arriendo
+  (casas, departamentos, terrenos, oficinas, locales y otros) en 17 comunas y 7 regiones, con precios
+  en USD (arriendo mensual), destacadas y borradores. Es idempotente (ids fijos) y no se ejecuta con
+  `NODE_ENV=production`. Aún no incluye imágenes ni usuarios (llegan con Cloudinary y la autenticación).
+- **Pruebas de integración:** `npm run test:integration` crea (si falta) la base `<base>_test`,
+  aplica migraciones y vacía las tablas antes de cada prueba. Nunca usa la base de desarrollo.
+- **Capas:** solo `src/repositories` usa el cliente de Prisma (`src/lib/database/prisma-client.ts`,
+  marcado `server-only`); los Route Handlers llaman a `src/services`, nunca a la base directamente.
+
+### API REST pública
+
+| Método y ruta                | Descripción                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `GET /api/properties`        | Propiedades publicadas, más recientes primero. `page` (≥ 1), `pageSize` (1–50, por defecto 12), `operation` (`SALE` \| `RENT`) y `featured` (`true` \| `false`). Responde `{ data, pagination }`. |
+| `GET /api/properties/{id}`   | Detalle de una propiedad publicada con galería y características. Responde `{ data }`. |
+| `GET /api/health`            | Estado de la aplicación y de PostgreSQL.                                    |
+
+Errores con formato `{ "message": "...", "status": 400 }`: `400` parámetros o id no válidos,
+`404` propiedad inexistente o no publicada, `500` error interno (sin detalles). Los contratos
+están en `src/types/property-api.ts`. Flujo: Route Handler (`src/app/api`) → servicio
+(`src/services`) → repositorio (`src/repositories`) → PostgreSQL.
+
+### Frontend
+
+- Los componentes consumen la API REST desde el navegador con TanStack Query
+  (`src/hooks`, cliente en `src/lib/api`); nunca acceden a la base de datos.
+- La landing (`/`) es una página estática: hero con buscador (navega a
+  `/properties?search=…&operation=…`), propiedades destacadas, en venta y en arriendo
+  (con estados de carga, vacío y error con reintento) y llamadas a la acción.
+
+### pgAdmin (opcional)
+
+Administrador web de PostgreSQL en Docker, accesible solo desde este equipo en
+<http://localhost:5050> (modo escritorio, sin login de pgAdmin). La conexión
+"Postgres local (Docker)" se registra desde `docker/pgadmin/servers.json`; la contraseña
+de PostgreSQL se pide la primera vez que te conectas.
+
+```bash
+docker run -d --name pgadmin --restart always \
+  -p 127.0.0.1:5050:80 \
+  --add-host host.docker.internal:host-gateway \
+  -e PGADMIN_CONFIG_SERVER_MODE=False \
+  -e PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED=False \
+  -e PGADMIN_DEFAULT_EMAIL=pgadmin@example.com \
+  -e PGADMIN_DEFAULT_PASSWORD=no-usado-en-modo-escritorio \
+  -e PGADMIN_SERVER_JSON_FILE=/pgadmin4/servers.json \
+  -v pgadmin-data:/var/lib/pgadmin \
+  -v "$(pwd)/docker/pgadmin/servers.json:/pgadmin4/servers.json:ro" \
+  dpage/pgadmin4:latest
+```
+
 ## Comenzar con Claude Code
 
 Abre Claude Code desde la raíz del repositorio y utiliza:
